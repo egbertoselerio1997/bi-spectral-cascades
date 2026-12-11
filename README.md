@@ -1,12 +1,9 @@
 # Bi-spectral cascades for stage-wise BOD soft sensing in treatment trains
 
-This repository contains the model, data acquisition scripts, reproducible benchmark runners and LaTeX
-source of the manuscript "Bi-spectral cascades for stage-wise biochemical oxygen demand soft sensing in wastewater
-treatment trains". The committed article CSVs reproduce the tables, figures and generated values without downloading
-the original datasets. Full experimental reproduction requires downloading those open datasets and rerunning the
+This repository provides the implementation of bi-spectral cascades for stage-wise biochemical oxygen demand
+(BOD) soft sensing in wastewater treatment trains, together with data acquisition scripts and reproducible
+benchmark runners. Full experimental reproduction requires downloading the open datasets and rerunning the
 benchmarks.
-
-The rendered article is [manuscript.pdf](manuscript/rendered/manuscript.pdf).
 
 ## Interpretation of the study
 
@@ -16,7 +13,7 @@ validated real-time warning system.
 
 The later chronological blocks were excluded from cascade fitting and selection, but an earlier exploratory
 nowcasting study had already evaluated these periods. Older runner names and documents call them a "sealed test".
-The article calls them the final temporal test and discloses that they are not untouched independent confirmation.
+These periods are referred to here as the final temporal test and do not constitute untouched independent confirmation.
 No model settings were changed after final evaluation.
 
 The BSC leads the development mean error on both plants and has the lowest final mean among the tested
@@ -44,9 +41,9 @@ balances use exact updates for constant daily forcing and daily-mean coupling be
 are multilinear in both spectra for fixed saturation clocks, so block-coordinate non-negative least squares
 (log-space IRLS) estimates their weights. Active-set solutions can select sparse supports without a discrete search
 over the active rates, residence times or tank numbers. The capacities R_2 and R_3 are chosen by training loss with a two-cycle coordinate search over a
-small grid. [FINAL_MODEL.md](FINAL_MODEL.md) gives the governing equations, the propositions and the algorithm.
+small grid.
 
-| Manuscript name | Code label | Content |
+| Model configuration | Code label | Content |
 | --- | --- | --- |
 | BSC | `casc_bi+sat+mle+lit+x` | complete model (both spectra, saturation clocks, capacities by training loss, design Arrhenius coefficient 1.05 at Ismailia, innovation term) |
 | without saturation clocks | `casc_bi+mle+lit+x` | R_s = infinity |
@@ -57,8 +54,7 @@ small grid. [FINAL_MODEL.md](FINAL_MODEL.md) gives the governing equations, the 
 
 The label grammar is defined in [experiments/ro_casc.py](experiments/ro_casc.py). `bi` selects the bi-spectral
 model, `sat` the saturation clocks, `mle` the training-loss rule for the capacities, `lit` the design Arrhenius
-coefficient, `x` the innovation term, and `k1` and `t1` the spectral reductions. The other cached `casc_*` labels in
-`results/rolling` may include local development variants that [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md) documents.
+coefficient, `x` the innovation term, and `k1` and `t1` the spectral reductions.
 
 ## Case studies and data licences
 
@@ -67,27 +63,26 @@ coefficient, `x` the innovation term, and `k1` and `t1` the spectral reductions.
 | UCI water treatment plant, Spain | `uci` | primary-settler inlet, primary effluent, final effluent (activated sludge) | 1990-01-01 to 1991-10-30, daily | UCI Machine Learning Repository, dataset 106 (Poch 1993), doi [10.24432/C5FS4C](https://doi.org/10.24432/C5FS4C) | CC BY 4.0 | `scripts/get_uci_wtp.py` |
 | Ismailia sewage treatment plant, Egypt | `ismailia` | aerated lagoon, facultative pond, maturation pond | 2000-01-01 to 2008-12-31, daily | Mendeley Data, doi [10.17632/bzppxc3ddx.1](https://doi.org/10.17632/bzppxc3ddx.1) | CC BY 4.0 | `scripts/get_ismailia.py` |
 
-The raw files are not tracked. The download scripts fetch the original datasets into `data/raw` and verify their
-SHA-256 digests. The loaders in [src/cpt/data.py](src/cpt/data.py) screen values suspected of interpolation,
+The download scripts fetch the original datasets and verify their SHA-256 digests. The loaders in [src/cpt/data.py](src/cpt/data.py) screen values suspected of interpolation,
 replace Ismailia temperature by a day-of-year climatology fitted on the fitting rows and discard the UCI
 removal-efficiency columns, which are computed from the delayed BOD5 result. The screening is heuristic.
 
 ## Evaluation protocol
 
-| Case | Development rows | Rolling-origin blocks | Sealed test |
+| Case | Development rows | Rolling-origin blocks | Final temporal test |
 | --- | --- | --- | --- |
 | UCI | 1990-01-01 to 1991-04-30 | four two-month blocks from 1990-09 to 1991-04 | 1991-05-01 to 1991-10-30 |
 | Ismailia | 2000-01-01 to 2005-12-31 | the years 2002, 2003, 2004 and 2005 | 2006-01-01 to 2008-12-31 |
 
 Each rolling fold fits on the development rows before its origin and scores the following block. Every competitor
 with hyperparameters tunes them on an inner split that holds out the last block before the origin, so no fold tunes on
-the rows it scores. The sealed test refits every model on all development rows and scores the test period once. The
+the rows it scores. The final temporal test refits every model on all development rows and scores the test period once. The
 score is the daily log-RMSE per stage, its mean over the three stages and the mean of the weekly log-RMSE.
 One-sided Diebold-Mariano tests with the Harvey-Leybourne-Newbold correction compare the BSC with every competitor.
 
 Driver preprocessing is fitted on the outer training record and reused inside its hyperparameter search. It is not
 refitted separately for inner validation. DM p-values are unadjusted and use normalized squared loss, which differs
-from the mean-RMSE ranking. The article states these details and the earlier test-period exposure explicitly.
+from the mean-RMSE ranking. The earlier exposure to the final test periods is described above.
 
 ## Main results
 
@@ -103,76 +98,31 @@ process, GRU, the dynamic k-C* tank cascade and the steady P-k-C* model with and
 The BSC has the lowest rolling-origin mean error on both plants. Unadjusted DM comparisons favour it at 5% against
 10 of 11 competitors at UCI and 8 of 11 at Ismailia. Final mean errors are below every tested machine-learning and
 sequence model, with a 0.0004 gap above P-k-C* at UCI. These rankings do not imply significance against every rival
-or equivalence. The fitted spectra summarize stage pass-through and model-implied declining reactivity. [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md) and the manuscript give the full tables, ablations and diagnoses.
+or equivalence. The fitted spectra summarize stage pass-through and model-implied declining reactivity.
 
 ## Repository layout
 
 ```text
 .
 ├── pyproject.toml, uv.lock, .python-version   Python 3.12 environment managed by uv
-├── RESEARCH_PLAN.md          research direction, literature, datasets and experimental strategy
-├── EXPERIMENT_LOG.md         model iterations, benchmark results, diagnoses and the sealed test
-├── FINAL_MODEL.md            governing equations, derivations, algorithm, novelty and results
-├── data/raw/                 source attribution; original data are downloaded separately
 ├── scripts/                  dataset download scripts
 ├── src/cpt/                  the BSC, the mechanistic baselines, the loaders and the numerics
 ├── experiments/              rolling-origin, data-efficiency and final-test runners
-├── results/                  output folders created by the experiment runners
-├── tests/                    numerical checks of the BSC and of the pass-through model
-└── manuscript/
-    ├── manuscript.tex        single-file Elsevier (elsarticle) manuscript
-    ├── figures/              seven vector PDF figures
-    ├── data/                 nine CSV files behind every table, figure and quoted number
-    ├── rendered/             compiled PDF of the manuscript
-    ├── export_data.py        writes data/*.csv from results/
-    └── make_figures.py       writes figures/*.pdf and the generated blocks of manuscript.tex from data/*.csv
+└── tests/                    numerical checks of the BSC and of the pass-through model
 ```
-
-Every folder has its own README.md with details.
 
 ## Requirements
 
-- Python 3.12 and [uv](https://docs.astral.sh/uv/). The command `uv sync` creates `.venv` and installs the locked
+- Python 3.12 and [uv](https://docs.astral.sh/uv/). The command `uv sync` installs the locked
   dependencies of `uv.lock`. PyTorch is installed for the GRU competitor and runs on the CPU.
-- A LaTeX distribution with the elsarticle class, for example [Tectonic](https://tectonic-typesetting.github.io) or a
-  recent TeX Live with pdfLaTeX.
-
-## Rebuild the manuscript from the committed CSV files
-
-The CSV files in `manuscript/data` hold every number that the manuscript reports. The following commands regenerate
-the figures and the generated LaTeX blocks and compile the PDF.
-
-```bash
-uv sync
-uv run python manuscript/make_figures.py
-cd manuscript
-tectonic -X compile manuscript.tex
-```
-
-A TeX Live installation compiles the manuscript with `pdflatex manuscript.tex`, run twice. The script
-`make_figures.py` reads only `manuscript/data/*.csv`. It writes the seven PDF figures and rewrites the blocks between
-`%% BEGIN AUTO:name` and `%% END AUTO:name` in `manuscript.tex`. These blocks hold the macros of the quoted numbers
-and the tables of rolling-origin scores, sealed-test scores, ablations and fitted parameters. The environment variable
-`MF_PNG=<folder>` adds PNG previews of the figures.
-
-## Rebuild the CSV files from the cached results
-
-The original prediction caches are not tracked. Run the full reproduction sequence first to generate local
-`results/rolling`, `results/test` and DM tables. The export script then reconstructs the final BSC from the generated
-settings, checks it against the generated predictions and rewrites `manuscript/data/*.csv`.
-
-```bash
-uv run python manuscript/export_data.py
-```
 
 ## Full reproduction
 
-The runners skip a run whose result file already exists in `results/`. A fresh clone has no cached runs. Existing
-local results should be backed up or moved before rerunning, because the export uses the current caches. Run the
-commands from the `experiments` folder. Timing and numerical output can vary with platform and stochastic training.
-The committed CSVs remain the authoritative basis for the rendered article.
+Run the following commands to reproduce the experiments from a fresh clone. Timing and numerical output can vary
+with platform and stochastic training.
 
 ```bash
+uv sync
 cd experiments
 ```
 
@@ -188,8 +138,6 @@ uv run python ../scripts/get_ismailia.py
 ```bash
 uv run python ro_casc.py uci,ismailia bi+sat+mle+lit+x,bi+mle+lit+x,bi+sat+mle+lit,bi+sat+mle+lit+x+k1,bi+sat+mle+lit+x+t1,bi+sat+mle+lit+x+k1+t1
 ```
-
-The runner stores each run as `results/rolling/<case>__casc_<label>.npz` with a JSON file of the fitted settings.
 
 ### Step 3. Rolling-origin evaluation of the competitors
 
@@ -220,21 +168,12 @@ Every fold keeps the full input history but only the last N days of stage labels
 uv run python dm_test.py rolling
 ```
 
-### Step 6. Sealed test
+### Step 6. Final temporal test
 
 ```bash
 uv run python final_test.py uci,ismailia casc_bi+sat+mle+lit+x,casc_bi+mle+lit+x,casc_bi+sat+mle+lit,casc_bi+sat+mle+lit+x+k1,casc_bi+sat+mle+lit+x+t1,casc_bi+sat+mle+lit+x+k1+t1
 uv run python final_test.py uci,ismailia mech_kcstar,mech_pkc,mech_pkc_free,ridge,svr,rf,lgbm,xgb,mlp,gp,gru
 uv run python dm_test.py test
-```
-
-### Step 7. Export the data, build the figures and compile
-
-```bash
-uv run python ../manuscript/export_data.py
-uv run python ../manuscript/make_figures.py
-cd ../manuscript
-tectonic -X compile manuscript.tex
 ```
 
 ### Run times
@@ -244,6 +183,8 @@ the BSC fits four folds. The machine-learning searches take between seconds (rid
 (Gaussian process at Ismailia) per run. The independent commands of steps 2 to 4 can run in parallel terminals.
 
 ## Tests
+
+Run the following commands from the repository root.
 
 ```bash
 uv run python tests/test_bispectral.py
